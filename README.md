@@ -29,10 +29,10 @@ The attribute and the `Backing` enum are emitted into your compilation as intern
 ```csharp
 using Trysac.StronglyTypedIdsGenerator;
 
-[StronglyTypedId] public readonly partial struct OrderId;
-
 var order = OrderId.New();
 System.Console.WriteLine(order == OrderId.Parse(order.ToString()));
+
+[StronglyTypedId] public readonly partial struct OrderId;
 ```
 
 ## Public API summary
