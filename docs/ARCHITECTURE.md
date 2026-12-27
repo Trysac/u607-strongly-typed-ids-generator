@@ -1,31 +1,21 @@
 # Architecture
 
-## Purpose
+`Trysac.StronglyTypedIdsGenerator` is a Roslyn incremental source generator (`IIncrementalGenerator`), class `StronglyTypedIdGenerator`.
 
-`Trysac.StronglyTypedIdsGenerator` is a small, dependency-free .NET library: Roslyn source generator for strongly typed identifiers with JSON and EF Core converters, equality, parsing and no reflection
+## Pipeline
 
-## Shape
+1. `RegisterPostInitializationOutput` emits the internal `Backing` enum and the `StronglyTypedIdAttribute` into the consuming compilation.
+2. `ForAttributeWithMetadataName` selects non-generic struct declarations carrying the attribute (`IdModelFactory`). The transform reads the backing, the `EfCore` flag, the namespace and the chain of containing types, checks that every declaration is `partial`, and whether EF Core's `ValueConverter<,>` is referenced. It returns a value-equatable `IdModel` record (strings, enums and bools only, no symbols or locations). The step is named `StronglyTypedIds`, so an edit in an unrelated file leaves it `Cached` or `Unchanged`.
+3. `RegisterSourceOutput` reports `STI001` (not partial: nothing is generated) or `STI002` (`EfCore = true` without EF Core: the type is still generated without the converter) and renders the source with `IdRenderer`.
 
-```text
-caller code --> namespace Trysac.StronglyTypedIdsGenerator (src/)
-                    |
-                    +-- static classes with pure functions; no I/O, no global mutable state
-                    +-- internal helpers (optional)
-```
+## Generated code
 
-- **Public API**: every `public` type and member of the assembly. `internal` types may change
-  without a major version.
-- **Errors**: invalid input throws an `ArgumentException` subclass of the library (such as
-  `BlankInputException`) documented with `<exception>`; null arguments throw
-  `ArgumentNullException`. The library never writes to the console or exits.
-- **Side effects**: none. If a feature needs I/O, accept a `Stream`, a `TextReader` or a small
-  interface instead of opening resources, and record the choice in an ADR.
+A partial struct with a readonly field, a constructor, `Value`, `Empty`, `IEquatable`, `IComparable`, `==`/`!=`, culture-independent `ToString`, `Parse`/`TryParse` (`IParsable<T>`), a nested `System.Text.Json` converter (value and property-name forms) and optionally `EfValueConverter`. There are no implicit conversions.
 
-## Quality contract
+## Project target
 
-`scripts/Check/` is the single definition of the gates; `fabrica.json` tells the factory and CI how
-to run it. See [TESTING.md](TESTING.md).
+The project is fixed to `net10.0`. Rule `RS1041` is suppressed in source with a justification. The generator runs in `dotnet build` through an `Analyzer` item; Visual Studio's host and `analyzers/dotnet/cs` packaging are not covered.
 
-## Decisions
+## Tests
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+`tests/Harness.cs` builds compilations from the runtime's reference assemblies, runs the generator with step tracking, and loads the emitted assembly to call probe methods. Nothing uses the network.

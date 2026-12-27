@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Added `StronglyTypedIdGenerator`, a Roslyn incremental generator that turns `[StronglyTypedId]` partial structs into Guid, Int64, Int32 or String backed ids with equality, `IParsable`, a System.Text.Json converter and an optional EF Core value converter, with diagnostics `STI001` and `STI002`.
 - Initial project structure from the factory utility template.
