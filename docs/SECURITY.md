@@ -2,26 +2,20 @@
 
 ## Threat model
 
-`Trysac.StronglyTypedIdsGenerator` is a pure library without I/O. The main risks are:
+`Trysac.StronglyTypedIdsGenerator` is a pure library without I/O. It runs inside the compiler and emits C# source.
 
-- **Supply chain**: a compromised NuGet package, SDK or CI action. Mitigation: base class library
-  only, every package pinned to an exact version with a committed `packages.lock.json` restored in
-  locked mode, `dotnet list package --vulnerable` (the NuGet advisory database) and OSV-Scanner over
-  the lock files in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal
-  workflow permissions, the SDK pinned in `global.json`.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: command injection, unsafe deserialization, disabled TLS validation.
-  Mitigation: the .NET analyzers (`latest-recommended`, including the security rules) and nullable
-  warnings as errors, and the factory's Semgrep rules (`.semgrep/factory-rules.yml`, `nosemgrep`
-  ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; never deserialize untrusted bytes with `BinaryFormatter`;
-  never start a shell with untrusted data.
+Defended:
 
-## Publishing
+- **Supply chain**: the only runtime dependency is `Microsoft.CodeAnalysis.CSharp` 5.x; packages are pinned in `packages.lock.json` and restored in locked mode. Dependencies are checked with `dotnet list package --vulnerable` and OSV-Scanner in the gates.
+- **Leaked secrets**: `gitleaks` runs locally and in CI; `.env` files are git-ignored.
+- **Insecure code**: the .NET analyzers (`latest-recommended`, including security rules) run with warnings as errors.
+- **Invalid input**: `Parse` throws `FormatException` on invalid text and `TryParse` returns `false`; string ids are never null. Parsing is culture independent.
 
-Releases are git tags; publishing to nuget.org needs an account and an API key, which are never
-stored in the repository.
+Not defended:
+
+- The generator does not sandbox the code that uses it; it trusts the consuming project's source.
+- `Parse` and the JSON converter accept any value of the backing type; the library does not check business rules for ids.
+- Nothing is deserialized with `BinaryFormatter`; the library does not read files or the network.
+- Packaging and publishing to NuGet are not implemented; the package is not published.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).
